@@ -3,20 +3,28 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Offshore Shift Tracker API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: settings
+    description: User settings (day rate, currency)
+  - name: shifts
+    description: Offshore shifts management
+  - name: travel-days
+    description: Travel days for shifts
+  - name: dashboard
+    description: Dashboard summary stats
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +32,226 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Get user settings
+      responses:
+        "200":
+          description: Settings object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+    put:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Update user settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsInput"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+
+  /shifts:
+    get:
+      operationId: listShifts
+      tags: [shifts]
+      summary: List all shifts
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [planned, completed, all]
+      responses:
+        "200":
+          description: List of shifts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Shift"
+    post:
+      operationId: createShift
+      tags: [shifts]
+      summary: Create a new shift
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShiftInput"
+      responses:
+        "201":
+          description: Created shift
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shift"
+
+  /shifts/{id}:
+    get:
+      operationId: getShift
+      tags: [shifts]
+      summary: Get a shift by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Shift object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shift"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateShift
+      tags: [shifts]
+      summary: Update a shift
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShiftUpdate"
+      responses:
+        "200":
+          description: Updated shift
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shift"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteShift
+      tags: [shifts]
+      summary: Delete a shift
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /shifts/{id}/travel-days:
+    get:
+      operationId: listTravelDays
+      tags: [travel-days]
+      summary: List travel days for a shift
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of travel days
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TravelDay"
+    post:
+      operationId: addTravelDay
+      tags: [travel-days]
+      summary: Add a travel day to a shift
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TravelDayInput"
+      responses:
+        "201":
+          description: Created travel day
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TravelDay"
+
+  /shifts/{id}/travel-days/{travelDayId}:
+    delete:
+      operationId: deleteTravelDay
+      tags: [travel-days]
+      summary: Remove a travel day from a shift
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: travelDayId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [dashboard]
+      summary: Get dashboard summary stats
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+
+  /shifts/earnings-summary:
+    get:
+      operationId: getEarningsSummary
+      tags: [dashboard]
+      summary: Earnings breakdown by year/month
+      responses:
+        "200":
+          description: Earnings summary
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EarningsPeriod"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +262,168 @@ components:
       required:
         - status
 
+    Settings:
+      type: object
+      required: [id, dayRate, currency]
+      properties:
+        id:
+          type: integer
+        dayRate:
+          type: number
+          description: Daily rate in chosen currency
+        currency:
+          type: string
+          enum: [EUR, USD, RON]
+
+    SettingsInput:
+      type: object
+      properties:
+        dayRate:
+          type: number
+        currency:
+          type: string
+          enum: [EUR, USD, RON]
+
+    Shift:
+      type: object
+      required: [id, vesselName, startDate, endDate, status, totalDays, workDays, travelDays, earnings, currency]
+      properties:
+        id:
+          type: integer
+        vesselName:
+          type: string
+        startDate:
+          type: string
+          description: ISO date (YYYY-MM-DD)
+        endDate:
+          type: string
+          description: ISO date (YYYY-MM-DD)
+        status:
+          type: string
+          enum: [planned, completed]
+        notes:
+          type: ["string", "null"]
+        totalDays:
+          type: integer
+          description: Calendar days in the shift
+        workDays:
+          type: integer
+          description: Days on board (totalDays minus travel days)
+        travelDays:
+          type: integer
+          description: Number of travel days
+        dayRate:
+          type: number
+          description: Day rate at time of shift
+        earnings:
+          type: number
+          description: Calculated earnings for this shift
+        currency:
+          type: string
+          enum: [EUR, USD, RON]
+        createdAt:
+          type: string
+
+    ShiftInput:
+      type: object
+      required: [vesselName, startDate, endDate]
+      properties:
+        vesselName:
+          type: string
+        startDate:
+          type: string
+        endDate:
+          type: string
+        status:
+          type: string
+          enum: [planned, completed]
+        notes:
+          type: string
+        dayRate:
+          type: ["number", "null"]
+          description: Override day rate for this shift; null uses current settings
+
+    ShiftUpdate:
+      type: object
+      properties:
+        vesselName:
+          type: string
+        startDate:
+          type: string
+        endDate:
+          type: string
+        status:
+          type: string
+          enum: [planned, completed]
+        notes:
+          type: ["string", "null"]
+        dayRate:
+          type: ["number", "null"]
+
+    TravelDay:
+      type: object
+      required: [id, shiftId, date, direction]
+      properties:
+        id:
+          type: integer
+        shiftId:
+          type: integer
+        date:
+          type: string
+          description: ISO date (YYYY-MM-DD)
+        direction:
+          type: string
+          enum: [departure, arrival, transit]
+        notes:
+          type: ["string", "null"]
+
+    TravelDayInput:
+      type: object
+      required: [date, direction]
+      properties:
+        date:
+          type: string
+        direction:
+          type: string
+          enum: [departure, arrival, transit]
+        notes:
+          type: string
+
+    Dashboard:
+      type: object
+      required: [totalEarnings, currency, plannedShifts, completedShifts, totalDaysOffshore, totalTravelDays, upcomingShift, currentYearEarnings]
+      properties:
+        totalEarnings:
+          type: number
+        currency:
+          type: string
+          enum: [EUR, USD, RON]
+        plannedShifts:
+          type: integer
+        completedShifts:
+          type: integer
+        totalDaysOffshore:
+          type: integer
+        totalTravelDays:
+          type: integer
+        upcomingShift:
+          $ref: "#/components/schemas/Shift"
+          nullable: true
+        currentYearEarnings:
+          type: number
+
+    EarningsPeriod:
+      type: object
+      required: [year, month, earnings, days, currency]
+      properties:
+        year:
+          type: integer
+        month:
+          type: integer
+        earnings:
+          type: number
+        days:
+          type: integer
+        currency:
+          type: string
+          enum: [EUR, USD, RON]
